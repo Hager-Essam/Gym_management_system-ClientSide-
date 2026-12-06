@@ -55,6 +55,7 @@ export default function MemberClassesPage() {
   const [bookings, setBookings] = useState([]);
   const [trainers, setTrainers] = useState([]);
   const [assignments, setAssignments] = useState([]);
+  const [pendingChange, setPendingChange] = useState(null);
   const [classFilter, setClassFilter] = useState('');
   const [dateFilter, setDateFilter] = useState('');
   const [trainerNotes, setTrainerNotes] = useState('');
@@ -87,7 +88,8 @@ export default function MemberClassesPage() {
       setSchedules(scheduleResult.schedules || []);
       setBookings(bookingResult.bookings || []);
       setTrainers(trainerResult || []);
-      setAssignments(assignmentResult || []);
+      setAssignments(assignmentResult.assignments || []);
+      setPendingChange((assignmentResult.pendingChanges || [])[0] || null);
     } catch (loadError) {
       setError(loadError.message || 'Unable to load classes and trainer information.');
     } finally {
@@ -141,9 +143,13 @@ export default function MemberClassesPage() {
     setNotice('');
 
     try {
-      await assignMyTrainer(trainerId, trainerNotes);
+      const assignment = await assignMyTrainer(trainerId, trainerNotes);
       setTrainerNotes('');
-      setNotice('Trainer added to your team.');
+      setNotice(
+        assignment?.status === 'pending'
+          ? 'Trainer change request sent. Your current trainer stays assigned until an admin approves it.'
+          : 'Trainer added to your team.'
+      );
       setReloadToken((token) => token + 1);
     } catch (actionError) {
       setError(actionError.message || 'Unable to assign this trainer.');
@@ -163,6 +169,22 @@ export default function MemberClassesPage() {
       setReloadToken((token) => token + 1);
     } catch (actionError) {
       setError(actionError.message || 'Unable to end this assignment.');
+    } finally {
+      setActionId('');
+    }
+  }
+
+  async function handleCancelTrainerRequest(assignmentId) {
+    setActionId(assignmentId);
+    setError('');
+    setNotice('');
+
+    try {
+      await endMyTrainerAssignment(assignmentId);
+      setNotice('Trainer change request cancelled.');
+      setReloadToken((token) => token + 1);
+    } catch (actionError) {
+      setError(actionError.message || 'Unable to cancel this request.');
     } finally {
       setActionId('');
     }
@@ -342,6 +364,31 @@ export default function MemberClassesPage() {
 
         {tab === 'trainers' && (
           <section className="member-classes__section" role="tabpanel">
+            {pendingChange && (
+              <>
+                <h2>Trainer change awaiting approval</h2>
+                <div className="member-classes__grid">
+                  <article className="card member-classes__card" key={pendingChange.assignmentId}>
+                    <span className="member-classes__tag">Pending admin approval</span>
+                    <h3>{pendingChange.trainerName}</h3>
+                    <p>{pendingChange.trainerEmail}</p>
+                    {pendingChange.trainerPhone && <p>{pendingChange.trainerPhone}</p>}
+                    {pendingChange.notes && <p className="text-muted">{pendingChange.notes}</p>}
+                    <p className="text-muted">
+                      Your current trainer stays assigned until an admin approves this change.
+                    </p>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={actionId === pendingChange.assignmentId}
+                      onClick={() => handleCancelTrainerRequest(pendingChange.assignmentId)}
+                    >
+                      {actionId === pendingChange.assignmentId ? 'Cancelling…' : 'Cancel request'}
+                    </Button>
+                  </article>
+                </div>
+              </>
+            )}
             {assignments.length > 0 && (
               <>
                 <h2>Your active trainers</h2>
@@ -366,7 +413,19 @@ export default function MemberClassesPage() {
                 </div>
               </>
             )}
-            <h2>Choose a trainer</h2>
+            <h2>{assignments.length > 0 ? 'Request a trainer change' : 'Choose a trainer'}</h2>
+            {assignments.length > 0 && (
+              <p className="text-muted">
+                You already have an active trainer. Choosing another trainer sends a change request to an
+                admin; the change takes effect only after approval.
+              </p>
+            )}
+            {pendingChange && (
+              <p className="text-muted">
+                A trainer change request is pending. You cannot select another trainer until an admin
+                approves or rejects it.
+              </p>
+            )}
             <label className="member-classes__notes">
               <span>Optional training focus</span>
               <input
@@ -385,6 +444,23 @@ export default function MemberClassesPage() {
                 {trainers.map((trainer) => {
                   const trainerName = trainer.fullName || trainer.full_name || 'Trainer';
                   const assigned = activeTrainerIds.has(trainer.id);
+                  const requested = pendingChange?.trainerId === trainer.id;
+                  const locked = Boolean(pendingChange);
+                  const isWorking = actionId === trainer.id;
+                  const disabled = assigned || requested || locked || isWorking;
+                  const label = isWorking
+                    ? assignments.length > 0
+                      ? 'Requesting…'
+                      : 'Assigning…'
+                    : assigned
+                    ? 'Current trainer'
+                    : requested
+                    ? 'Pending approval'
+                    : locked
+                    ? 'Waiting for admin approval'
+                    : assignments.length > 0
+                    ? 'Request change'
+                    : 'Choose trainer';
                   return (
                     <article className="card member-classes__card" key={trainer.id}>
                       <span className="member-classes__tag">IronForge trainer</span>
@@ -394,10 +470,10 @@ export default function MemberClassesPage() {
                       )}
                       <Button
                         type="button"
-                        disabled={assigned || actionId === trainer.id}
+                        disabled={disabled}
                         onClick={() => handleAssignTrainer(trainer.id)}
                       >
-                        {assigned ? 'Already assigned' : actionId === trainer.id ? 'Assigning…' : 'Choose trainer'}
+                        {label}
                       </Button>
                     </article>
                   );

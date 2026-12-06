@@ -35,7 +35,10 @@ export async function getMyTrainerAssignments() {
     () => apiClient.get('/api/trainers/me/assignments'),
     'Failed to load your trainers'
   );
-  return result.assignments || [];
+  return {
+    assignments: result.assignments || [],
+    pendingChanges: result.pendingChanges || [],
+  };
 }
 
 export async function assignMyTrainer(trainerId, notes = '') {
@@ -153,6 +156,22 @@ export async function deleteAdminTrainerAssignment(assignmentId) {
   const result = await request(
     () => apiClient.delete(`/api/admin/member-trainer-assignments/${assignmentId}`),
     'Unable to end trainer assignment'
+  );
+  return result.assignment;
+}
+
+export async function approveAdminTrainerAssignment(assignmentId) {
+  const result = await request(
+    () => apiClient.post(`/api/admin/member-trainer-assignments/${assignmentId}/approve`),
+    'Unable to approve trainer change'
+  );
+  return result.assignment;
+}
+
+export async function rejectAdminTrainerAssignment(assignmentId) {
+  const result = await request(
+    () => apiClient.post(`/api/admin/member-trainer-assignments/${assignmentId}/reject`),
+    'Unable to reject trainer change'
   );
   return result.assignment;
 }

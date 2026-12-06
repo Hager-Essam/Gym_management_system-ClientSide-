@@ -1,8 +1,7 @@
 .member-directory {
   min-height: 100vh;
   background: var(--bg);
-  padding-top: 70px; /* Account for DashboardNav */
-  overflow-x: hidden; /* Prevent horizontal scroll */
+  overflow-x: clip; /* Prevent horizontal scroll without breaking sticky nav */
 }
 
 .member-directory__wrapper {
