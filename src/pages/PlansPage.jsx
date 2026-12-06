@@ -79,7 +79,7 @@ export default function PlansPage() {
   return (
     <div id="top">
       <Navbar />
-
+ ;
       <main className="plans-page">
         <div className="container">
           <Link className="plans-page__back" to="/#pricing">

@@ -111,3 +111,48 @@ button {
 
 .text-accent { color: var(--accent); }
 .text-muted { color: var(--text-muted); }
+
+/* Consistent scrollbar for dashboard sidebars */
+.admin-dashboard__sidebar,
+.member-directory__sidebar,
+.coach-dashboard__sidebar,
+.member-dashboard__sidebar,
+.manager-dashboard__sidebar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(190, 242, 100, 0.45) rgba(255, 255, 255, 0.04);
+}
+
+.admin-dashboard__sidebar::-webkit-scrollbar,
+.member-directory__sidebar::-webkit-scrollbar,
+.coach-dashboard__sidebar::-webkit-scrollbar,
+.member-dashboard__sidebar::-webkit-scrollbar,
+.manager-dashboard__sidebar::-webkit-scrollbar {
+  width: 10px;
+}
+
+.admin-dashboard__sidebar::-webkit-scrollbar-track,
+.member-directory__sidebar::-webkit-scrollbar-track,
+.coach-dashboard__sidebar::-webkit-scrollbar-track,
+.member-dashboard__sidebar::-webkit-scrollbar-track,
+.manager-dashboard__sidebar::-webkit-scrollbar-track {
+  background: rgba(255, 255, 255, 0.04);
+  border-left: 1px solid var(--border);
+}
+
+.admin-dashboard__sidebar::-webkit-scrollbar-thumb,
+.member-directory__sidebar::-webkit-scrollbar-thumb,
+.coach-dashboard__sidebar::-webkit-scrollbar-thumb,
+.member-dashboard__sidebar::-webkit-scrollbar-thumb,
+.manager-dashboard__sidebar::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, rgba(190, 242, 100, 0.65), rgba(190, 242, 100, 0.25));
+  border-radius: 999px;
+  border: 2px solid rgba(15, 20, 25, 0.95);
+}
+
+.admin-dashboard__sidebar::-webkit-scrollbar-thumb:hover,
+.member-directory__sidebar::-webkit-scrollbar-thumb:hover,
+.coach-dashboard__sidebar::-webkit-scrollbar-thumb:hover,
+.member-dashboard__sidebar::-webkit-scrollbar-thumb:hover,
+.manager-dashboard__sidebar::-webkit-scrollbar-thumb:hover {
+  background: linear-gradient(180deg, rgba(190, 242, 100, 0.9), rgba(190, 242, 100, 0.45));
+}

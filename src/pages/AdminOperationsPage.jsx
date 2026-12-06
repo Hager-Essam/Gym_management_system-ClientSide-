@@ -24,10 +24,12 @@ import {
 import { getAdminReport, getAdminAuditLogs, getSystemSettings, updateSystemSetting } from '../services/adminService.js';
 import { sendAdminNotification } from '../services/notificationService.js';
 import {
+  approveAdminTrainerAssignment,
   createAdminTrainerAssignment,
   deleteAdminTrainerAssignment,
   getAdminTrainerAssignments,
   getAdminTrainers,
+  rejectAdminTrainerAssignment,
 } from '../services/trainerService.js';
 import { getAllMembers } from '../services/memberService.js';
 import './AdminOperationsPage.css';
@@ -232,8 +234,8 @@ function ClassesSection() {
         <h3>{editingId ? 'Edit class' : 'Add a class'}</h3>
         <div className="admin-ops__form-grid">
           <Field label="Name" name="name" value={draft.name} onChange={updateField} required />
-          <Field label="Class type" name="classType" value={draft.classType} onChange={updateField} placeholder="Yoga, strength…" />
-          <Field label="Difficulty" name="difficultyLevel" value={draft.difficultyLevel} onChange={updateField} placeholder="Beginner, intermediate…" />
+          <Field label="Class type" name="classType" value={draft.classType} onChange={updateField} placeholder="Yoga, strength..." />
+          <Field label="Difficulty" name="difficultyLevel" value={draft.difficultyLevel} onChange={updateField} placeholder="Beginner, intermediate..." />
           <Field label="Duration (minutes)" name="durationMinutes" type="number" min="1" value={draft.durationMinutes} onChange={updateField} required />
           <Field label="Capacity" name="capacity" type="number" min="1" value={draft.capacity} onChange={updateField} required />
           <Field label="Room" name="room" value={draft.room} onChange={updateField} />
@@ -253,7 +255,7 @@ function ClassesSection() {
           Active and visible
         </label>
         <div className="admin-ops__actions">
-          <Button type="submit" disabled={saving}>{saving ? 'Saving…' : editingId ? 'Save class' : 'Create class'}</Button>
+          <Button type="submit" disabled={saving}>{saving ? 'Saving...' : editingId ? 'Save class' : 'Create class'}</Button>
           {editingId && (
             <Button type="button" variant="outline" onClick={() => { setEditingId(''); setDraft(EMPTY_CLASS); }}>
               Stop editing
@@ -266,7 +268,7 @@ function ClassesSection() {
         <table className="admin-ops__table">
           <thead><tr><th>Class</th><th>Type</th><th>Capacity</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
-            {loading ? <EmptyRow colSpan={5}>Loading classes…</EmptyRow> : classes.length === 0 ? <EmptyRow colSpan={5}>No classes found.</EmptyRow> : classes.map((item) => (
+            {loading ? <EmptyRow colSpan={5}>Loading classes...</EmptyRow> : classes.length === 0 ? <EmptyRow colSpan={5}>No classes found.</EmptyRow> : classes.map((item) => (
               <tr key={item.id}>
                 <td>{item.name}</td>
                 <td>{item.class_type || '—'}</td>
@@ -436,7 +438,7 @@ function SchedulesSection() {
         <table className="admin-ops__table">
           <thead><tr><th>Class</th><th>Date</th><th>Time</th><th>Trainer</th><th>Bookings</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
-            {loading ? <EmptyRow colSpan={7}>Loading schedules…</EmptyRow> : schedules.length === 0 ? <EmptyRow colSpan={7}>No schedules found.</EmptyRow> : schedules.map((item) => (
+            {loading ? <EmptyRow colSpan={7}>Loading schedules...</EmptyRow> : schedules.length === 0 ? <EmptyRow colSpan={7}>No schedules found.</EmptyRow> : schedules.map((item) => (
               <tr key={item.id}>
                 <td>{item.class_name}</td>
                 <td>{String(item.scheduled_date || '').slice(0, 10)}</td>
@@ -545,7 +547,7 @@ function BookingsSection() {
             <option value="">Choose a schedule</option>
             {schedules.filter((item) => item.status !== 'cancelled').map((item) => (
               <option key={item.id} value={item.id}>
-                {item.class_name} · {String(item.scheduled_date).slice(0, 10)} · {String(item.start_time).slice(0, 5)}
+                {item.class_name} / {String(item.scheduled_date).slice(0, 10)} / {String(item.start_time).slice(0, 5)}
               </option>
             ))}
           </select>
@@ -554,7 +556,7 @@ function BookingsSection() {
           <span>Member</span>
           <select value={draft.memberId} onChange={(event) => setDraft((value) => ({ ...value, memberId: event.target.value }))} required>
             <option value="">Choose a member</option>
-            {members.map((item) => <option key={item.id} value={item.id}>{item.fullName} · {item.email}</option>)}
+            {members.map((item) => <option key={item.id} value={item.id}>{item.fullName} / {item.email}</option>)}
           </select>
         </label>
         <Button type="submit">Create booking</Button>
@@ -563,11 +565,11 @@ function BookingsSection() {
         <table className="admin-ops__table">
           <thead><tr><th>Member</th><th>Class</th><th>Session</th><th>Status</th><th>Actions</th></tr></thead>
           <tbody>
-            {loading ? <EmptyRow colSpan={5}>Loading bookings…</EmptyRow> : bookings.length === 0 ? <EmptyRow colSpan={5}>No bookings found.</EmptyRow> : bookings.map((item) => (
+            {loading ? <EmptyRow colSpan={5}>Loading bookings...</EmptyRow> : bookings.length === 0 ? <EmptyRow colSpan={5}>No bookings found.</EmptyRow> : bookings.map((item) => (
               <tr key={item.id}>
                 <td>{item.member_name}<br /><small>{item.member_email}</small></td>
                 <td>{item.class_name}</td>
-                <td>{String(item.scheduled_date).slice(0, 10)} · {String(item.start_time).slice(0, 5)}</td>
+                <td>{String(item.scheduled_date).slice(0, 10)} / {String(item.start_time).slice(0, 5)}</td>
                 <td>
                   <select aria-label={`Booking status for ${item.member_name}`} value={item.booking_status} onChange={(event) => changeStatus(item.id, event.target.value)}>
                     {['confirmed', 'waitlisted', 'cancelled', 'attended', 'no_show'].map((status) => <option key={status} value={status}>{status.replace('_', ' ')}</option>)}
@@ -585,6 +587,7 @@ function BookingsSection() {
 
 function TrainerAssignmentsSection() {
   const [assignments, setAssignments] = useState([]);
+  const [pendingAssignments, setPendingAssignments] = useState([]);
   const [members, setMembers] = useState([]);
   const [trainers, setTrainers] = useState([]);
   const [draft, setDraft] = useState({ memberId: '', trainerId: '', notes: '' });
@@ -596,12 +599,14 @@ function TrainerAssignmentsSection() {
     setLoading(true);
     setError('');
     try {
-      const [assignmentResult, memberResult, trainerResult] = await Promise.all([
+      const [assignmentResult, pendingResult, memberResult, trainerResult] = await Promise.all([
         getAdminTrainerAssignments({ page: 1, limit: 100, status: 'active' }),
+        getAdminTrainerAssignments({ page: 1, limit: 100, status: 'pending' }),
         getAllMembers({ page: 1, limit: 100 }),
         getAdminTrainers({ page: 1, limit: 100, status: 'active' }),
       ]);
       setAssignments(assignmentResult || []);
+      setPendingAssignments(pendingResult || []);
       setMembers(memberResult.members || []);
       setTrainers(trainerResult || []);
     } catch (loadError) {
@@ -638,6 +643,30 @@ function TrainerAssignmentsSection() {
     }
   }
 
+  async function approve(assignmentId) {
+    setError('');
+    setNotice('');
+    try {
+      await approveAdminTrainerAssignment(assignmentId);
+      setNotice('Trainer change approved. The new trainer is now active.');
+      await load();
+    } catch (actionError) {
+      setError(actionError.message);
+    }
+  }
+
+  async function reject(assignmentId) {
+    setError('');
+    setNotice('');
+    try {
+      await rejectAdminTrainerAssignment(assignmentId);
+      setNotice('Trainer change request rejected.');
+      await load();
+    } catch (actionError) {
+      setError(actionError.message);
+    }
+  }
+
   return (
     <section className="admin-ops__section">
       <h2>Member trainer assignments</h2>
@@ -660,11 +689,34 @@ function TrainerAssignmentsSection() {
         <Field label="Notes" name="notes" value={draft.notes} onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))} />
         <Button type="submit">Assign trainer</Button>
       </form>
+      <h3>Pending trainer change requests</h3>
+      <div className="admin-ops__table-wrap">
+        <table className="admin-ops__table">
+          <thead><tr><th>Member</th><th>Requested trainer</th><th>Requested</th><th>Notes</th><th>Actions</th></tr></thead>
+          <tbody>
+            {loading ? <EmptyRow colSpan={5}>Loading change requests...</EmptyRow> : pendingAssignments.length === 0 ? <EmptyRow colSpan={5}>No pending trainer change requests.</EmptyRow> : pendingAssignments.map((item) => (
+              <tr key={item.id}>
+                <td>{item.member_name}</td>
+                <td>{item.trainer_name}</td>
+                <td>{item.assigned_at ? new Date(item.assigned_at).toLocaleDateString() : '—'}</td>
+                <td>{item.notes || '—'}</td>
+                <td>
+                  <div className="admin-ops__row-actions">
+                    <Button size="sm" onClick={() => approve(item.id)}>Approve</Button>
+                    <Button size="sm" variant="outline" onClick={() => reject(item.id)}>Reject</Button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3>Active assignments</h3>
       <div className="admin-ops__table-wrap">
         <table className="admin-ops__table">
           <thead><tr><th>Member</th><th>Trainer</th><th>Assigned</th><th>Notes</th><th>Action</th></tr></thead>
           <tbody>
-            {loading ? <EmptyRow colSpan={5}>Loading assignments…</EmptyRow> : assignments.length === 0 ? <EmptyRow colSpan={5}>No active assignments.</EmptyRow> : assignments.map((item) => (
+            {loading ? <EmptyRow colSpan={5}>Loading assignments...</EmptyRow> : assignments.length === 0 ? <EmptyRow colSpan={5}>No active assignments.</EmptyRow> : assignments.map((item) => (
               <tr key={item.id}>
                 <td>{item.member_name}</td>
                 <td>{item.trainer_name}</td>
@@ -706,36 +758,152 @@ function ReportsSection() {
 
   useEffect(() => { load(); }, []);
 
+  const revenueTotal = Number(reports?.revenue?.revenue ?? 0);
+  const txCount = Number(reports?.revenue?.transactions ?? 0);
+  const avgTx = Number(reports?.revenue?.average_transaction ?? 0);
+  const visits = Number(reports?.attendance?.total_visits ?? 0);
+  const granted = Number(reports?.attendance?.granted_visits ?? 0);
+  const denied = Number(reports?.attendance?.denied_visits ?? 0);
+  const memberStats = reports?.members?.statistics || [];
+  const subStats = reports?.subscriptions?.statistics || [];
+  const monthly = reports?.revenue?.monthly || [];
+  const growth = reports?.members?.growth || [];
+  const occupancy = reports?.classes?.occupancy || [];
+  const maxMonthly = Math.max(1, ...monthly.map((i) => Number(i.revenue || 0)));
+  const maxGrowth = Math.max(1, ...growth.map((i) => Number(i.registrations || 0)));
+  const totalMembers = memberStats.reduce((sum, item) => sum + Number(item.count || 0), 0);
+  const totalSubs = subStats.reduce((sum, item) => sum + Number(item.count || 0), 0);
+
   return (
-    <section className="admin-ops__section">
+    <section className="admin-ops__section admin-ops__reports">
       <div className="admin-ops__section-heading">
-        <div><h2>Business reports</h2><p className="text-muted">Live reports from the gym API.</p></div>
-        <Button type="button" variant="outline" onClick={load} disabled={loading}><Icon name="refresh" size={17} /> Refresh</Button>
+        <div>
+          <p className="admin-ops__eyebrow">Analytics overview</p>
+          <h2>Business reports</h2>
+          <p className="text-muted">Live performance, revenue, attendance, and class insights.</p>
+        </div>
+        <Button type="button" variant="outline" onClick={load} disabled={loading}>
+          <Icon name="refresh" size={17} /> {loading ? 'Refreshing...' : 'Refresh'}
+        </Button>
       </div>
       <Feedback error={error} />
-      {loading ? <p role="status">Loading reports…</p> : reports && (
-        <div className="admin-ops__report-grid">
-          <ReportCard title="Revenue" rows={[
-            ['Total revenue', `${reports.revenue.revenue ?? 0} EGP`],
-            ['Transactions', reports.revenue.transactions ?? 0],
-            ['Average transaction', `${reports.revenue.average_transaction ?? 0} EGP`],
-          ]} />
-          <ReportCard title="Members" rows={(reports.members.statistics || []).map((item) => [item.status, item.count])} />
-          <ReportCard title="Memberships" rows={(reports.subscriptions.statistics || []).map((item) => [item.status, item.count])} />
-          <ReportCard title="Attendance" rows={[
-            ['Total visits', reports.attendance.total_visits ?? 0],
-            ['Access granted', reports.attendance.granted_visits ?? 0],
-            ['Access denied', reports.attendance.denied_visits ?? 0],
-          ]} />
-          <ReportCard title="Class occupancy" rows={(reports.classes.occupancy || []).map((item) => [
-            item.name,
-            `${item.confirmed_bookings} confirmed · ${item.attended_bookings} attended · capacity ${item.capacity}`,
-          ])} />
-          <ReportCard title="Monthly revenue" rows={(reports.revenue.monthly || []).map((item) => [
-            item.month,
-            `${item.revenue} EGP · ${item.transactions} payments`,
-          ])} />
-          <ReportCard title="Member growth" rows={(reports.members.growth || []).map((item) => [item.month, item.registrations])} />
+      {loading ? (
+        <p role="status" className="admin-ops__empty-state">Loading reports...</p>
+      ) : reports && (
+        <div className="admin-ops__reports-layout">
+          <div className="admin-ops__kpis">
+            <KpiCard icon="payments" label="Total revenue" value={formatMoney(revenueTotal)} note={txCount + " transactions"} tone="lime" />
+            <KpiCard icon="receipt_long" label="Average transaction" value={formatMoney(avgTx)} note="Per completed payment" tone="blue" />
+            <KpiCard icon="how_to_reg" label="Total visits" value={String(visits)} note={granted + " granted / " + denied + " denied"} tone="amber" />
+            <KpiCard icon="groups" label="Members tracked" value={String(totalMembers)} note={totalSubs + " membership records"} tone="violet" />
+          </div>
+
+          <div className="admin-ops__report-grid admin-ops__report-grid--visual">
+            <article className="card admin-ops__report-card admin-ops__report-card--wide">
+              <div className="admin-ops__report-card-head">
+                <div>
+                  <p className="admin-ops__eyebrow">Revenue</p>
+                  <h3>Monthly revenue</h3>
+                </div>
+                <span className="admin-ops__pill">{monthly.length} months</span>
+              </div>
+              {monthly.length === 0 ? <p className="text-muted">No revenue data yet.</p> : (
+                <div className="admin-ops__bars">
+                  {monthly.map((item) => (
+                    <div className="admin-ops__bar-row" key={item.month}>
+                      <div className="admin-ops__bar-meta">
+                        <span>{formatMonth(item.month)}</span>
+                        <strong>{formatMoney(Number(item.revenue || 0))}</strong>
+                      </div>
+                      <div className="admin-ops__bar-track" aria-hidden="true">
+                        <div className="admin-ops__bar-fill admin-ops__bar-fill--lime" style={{ width: `${(Number(item.revenue || 0) / maxMonthly) * 100}%` }} />
+                      </div>
+                      <small className="text-muted">{item.transactions} payments</small>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+
+            <article className="card admin-ops__report-card">
+              <div className="admin-ops__report-card-head">
+                <div>
+                  <p className="admin-ops__eyebrow">Members</p>
+                  <h3>Status breakdown</h3>
+                </div>
+              </div>
+              <BreakdownList items={memberStats.map((item) => ({ label: item.status, value: Number(item.count || 0) }))} empty="No member data." />
+            </article>
+
+            <article className="card admin-ops__report-card">
+              <div className="admin-ops__report-card-head">
+                <div>
+                  <p className="admin-ops__eyebrow">Memberships</p>
+                  <h3>Status breakdown</h3>
+                </div>
+              </div>
+              <BreakdownList items={subStats.map((item) => ({ label: item.status, value: Number(item.count || 0) }))} empty="No membership data." />
+            </article>
+
+            <article className="card admin-ops__report-card admin-ops__report-card--wide">
+              <div className="admin-ops__report-card-head">
+                <div>
+                  <p className="admin-ops__eyebrow">Growth</p>
+                  <h3>New member registrations</h3>
+                </div>
+                <span className="admin-ops__pill">{growth.length} months</span>
+              </div>
+              {growth.length === 0 ? <p className="text-muted">No growth data yet.</p> : (
+                <div className="admin-ops__bars">
+                  {growth.map((item) => (
+                    <div className="admin-ops__bar-row" key={item.month}>
+                      <div className="admin-ops__bar-meta">
+                        <span>{formatMonth(item.month)}</span>
+                        <strong>{item.registrations} new</strong>
+                      </div>
+                      <div className="admin-ops__bar-track" aria-hidden="true">
+                        <div className="admin-ops__bar-fill admin-ops__bar-fill--blue" style={{ width: `${(Number(item.registrations || 0) / maxGrowth) * 100}%` }} />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </article>
+
+            <article className="card admin-ops__report-card admin-ops__report-card--wide">
+              <div className="admin-ops__report-card-head">
+                <div>
+                  <p className="admin-ops__eyebrow">Classes</p>
+                  <h3>Class occupancy</h3>
+                </div>
+                <span className="admin-ops__pill">{occupancy.length} classes</span>
+              </div>
+              {occupancy.length === 0 ? <p className="text-muted">No class occupancy data yet.</p> : (
+                <div className="admin-ops__occupancy">
+                  {occupancy.map((item) => {
+                    const capacity = Math.max(1, Number(item.capacity || 0));
+                    const confirmed = Number(item.confirmed_bookings || 0);
+                    const attended = Number(item.attended_bookings || 0);
+                    const confirmedPct = Math.min(100, (confirmed / capacity) * 100);
+                    const attendedPct = Math.min(confirmedPct, (attended / capacity) * 100);
+                    return (
+                      <div className="admin-ops__occupancy-row" key={item.id || item.name}>
+                        <div className="admin-ops__bar-meta">
+                          <span>{item.name}</span>
+                          <strong>{confirmed}/{item.capacity} booked</strong>
+                        </div>
+                        <div className="admin-ops__bar-track admin-ops__bar-track--stack" aria-hidden="true">
+                          <div className="admin-ops__bar-fill admin-ops__bar-fill--soft" style={{ width: `${confirmedPct}%` }} />
+                          <div className="admin-ops__bar-fill admin-ops__bar-fill--lime" style={{ width: `${attendedPct}%` }} />
+                        </div>
+                        <small className="text-muted">{attended} attended</small>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </article>
+          </div>
         </div>
       )}
     </section>
@@ -806,7 +974,7 @@ function NotificationsSection() {
           <span>Message</span>
           <textarea rows="5" value={draft.message} onChange={(event) => setDraft((current) => ({ ...current, message: event.target.value }))} required />
         </label>
-        <Button type="submit" disabled={saving}>{saving ? 'Sending…' : 'Send notification'}</Button>
+        <Button type="submit" disabled={saving}>{saving ? 'Sending...' : 'Send notification'}</Button>
         <Link to="/notifications" className="admin-ops__inbox-link">View your notification inbox</Link>
       </form>
     </section>
@@ -879,7 +1047,7 @@ function SettingsSection() {
         </label>
         <Button type="submit">Save setting</Button>
       </form>
-      {loading ? <p role="status">Loading settings…</p> : settings.length === 0 ? <p>No settings have been configured.</p> : (
+      {loading ? <p role="status">Loading settings...</p> : settings.length === 0 ? <p>No settings have been configured.</p> : (
         <div className="admin-ops__settings">
           {settings.map((item) => (
             <article className="card admin-ops__setting" key={item.key}>
@@ -925,7 +1093,7 @@ function AuditSection() {
         <table className="admin-ops__table">
           <thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Entity</th><th>Details</th></tr></thead>
           <tbody>
-            {loading ? <EmptyRow colSpan={5}>Loading audit events…</EmptyRow> : logs.length === 0 ? <EmptyRow colSpan={5}>No audit events found.</EmptyRow> : logs.map((item) => (
+            {loading ? <EmptyRow colSpan={5}>Loading audit events...</EmptyRow> : logs.length === 0 ? <EmptyRow colSpan={5}>No audit events found.</EmptyRow> : logs.map((item) => (
               <tr key={item.id}>
                 <td>{item.created_at ? new Date(item.created_at).toLocaleString() : '—'}</td>
                 <td>{item.actor_name || item.actor_email || 'System'}</td>
@@ -968,12 +1136,58 @@ function RolesSection() {
   );
 }
 
+function KpiCard({ icon, label, value, note, tone = 'lime' }) {
+  return (
+    <article className={`card admin-ops__kpi admin-ops__kpi--${tone}`}>
+      <div className="admin-ops__kpi-icon"><Icon name={icon} size={20} /></div>
+      <p className="admin-ops__kpi-label">{label}</p>
+      <p className="admin-ops__kpi-value">{value}</p>
+      <p className="admin-ops__kpi-note">{note}</p>
+    </article>
+  );
+}
+
+function BreakdownList({ items, empty }) {
+  const total = items.reduce((sum, item) => sum + Number(item.value || 0), 0) || 1;
+  if (!items.length) return <p className="text-muted">{empty}</p>;
+  return (
+    <div className="admin-ops__breakdown">
+      {items.map((item) => {
+        const pct = Math.round((Number(item.value || 0) / total) * 100);
+        return (
+          <div className="admin-ops__breakdown-row" key={item.label}>
+            <div className="admin-ops__bar-meta">
+              <span className="admin-ops__breakdown-label">{item.label}</span>
+              <strong>{item.value}</strong>
+            </div>
+            <div className="admin-ops__bar-track" aria-hidden="true">
+              <div className="admin-ops__bar-fill admin-ops__bar-fill--violet" style={{ width: `${pct}%` }} />
+            </div>
+            <small className="text-muted">{pct}%</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function formatMoney(value) {
+  return `${Number(value || 0).toLocaleString()} EGP`;
+}
+
+function formatMonth(value) {
+  if (!value) return 'Unknown';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+}
+
 function ReportCard({ title, rows }) {
   return (
     <article className="card admin-ops__report-card">
       <h3>{title}</h3>
       {rows.length ? (
-        <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
+        <dl>{rows.map(([label, value]) => <div key={String(label)}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
       ) : <p className="text-muted">No data available.</p>}
     </article>
   );

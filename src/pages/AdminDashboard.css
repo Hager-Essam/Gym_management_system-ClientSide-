@@ -1,8 +1,7 @@
 .admin-dashboard {
   min-height: 100vh;
   background: var(--bg);
-  padding-top: 70px;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .admin-dashboard__wrapper {
